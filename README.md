@@ -11,6 +11,19 @@ shift, plus handbrake, recenter, and menu buttons.
 
 ---
 
+## 0. Getting the code
+
+```bash
+# clone
+git clone https://github.com/Anv-ide/librecorsa.git
+cd librecorsa
+
+# no git? download the whole folder as a zip:
+#   github.com/Anv-ide/librecorsa → green "Code" button → "Download ZIP"
+```
+
+Then set up your host per §1.
+
 ## 1. Host computer (runs the game + `server.py`)
 
 ### Linux
