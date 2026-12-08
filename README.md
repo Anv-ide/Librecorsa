@@ -85,7 +85,7 @@ the host laptop even if they are on different networks, carriers, or Wi-Fi.
 ### Connect both devices
 
 ```bash
-sudo tailscale up     # print a login URL — open it in a browser, sign in
+tailscale up     # print a login URL — open it in a browser, sign in
 ```
 
 On the phone: install the **Tailscale** app (Play Store / App Store) and sign
@@ -104,6 +104,29 @@ LIBRECORSA_IP=<your-tailscale-ip> python server.py
 Then open `https://<your-tailscale-ip>:8443` on the phone (same
 certificate warning → Advanced → Proceed). Tailscale routes over the local
 network when both devices share one, so latency stays near-Wi-Fi.
+
+### Per-OS quick start (host + Tailscale)
+
+**Windows 11** (PowerShell):
+
+```powershell
+winget install Tailscale.Tailscale      # or: the app from tailscale.com
+tailscale up                             # sign in via the printed URL
+pip install aiohttp cryptography vgamepad qrcode
+# one-time: install the ViGEmBus driver (exe from the link above)
+$env:LIBRECORSA_IP = (tailscale ip -4); python server.py
+```
+
+**macOS** (Terminal):
+
+```bash
+brew install --cask tailscale
+tailscale up
+python3 -m pip install aiohttp cryptography qrcode
+LIBRECORSA_IP=$(tailscale ip -4) python3 server.py
+```
+
+(macOS has no virtual-gamepad backing, so this is UI-host only — see §1.)
 
 ### Running two hosts
 
