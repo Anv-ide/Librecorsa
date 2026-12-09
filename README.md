@@ -77,7 +77,7 @@ phone goes silent for 0.6 s, all controls release automatically.
    - **Tailscale** (recommended, below).
 2. Open the printed URL, e.g. `https://192.168.x.x:8443`.
    Phone will warn about the certificate — tap **Advanced → Proceed**
-   (Chrome: "Proceed to ...").
+   (Chrome: "Proceed to ..."). Just add /pro at the last of the url to use the pro controller.
 3. Tap **START**. Grant motion access if asked (Android 11+).
    No motion sensor? The UI auto-switches to the touch wheel.
 
