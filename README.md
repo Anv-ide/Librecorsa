@@ -46,9 +46,9 @@ echo 'KERNEL=="uinput", MODE="0666"' | sudo tee /etc/udev/rules.d/99-uinput.rule
 ### Windows
 
 ```powershell
-pip install aiohttp cryptography vgamepad qrcode
-# install the ViGEmBus driver first:
-#   https://github.com/nefarius/ViGEmBus/releases
+# one-time: the ViGEmBus driver (virtual gamepad bus), otherwise server.py runs dry-run
+winget install --id Nefarius.ViGEmBus     # or the .exe from https://github.com/nefarius/ViGEmBus/releases
+python -m pip install aiohttp cryptography vgamepad qrcode   # use `py -m pip` if `python` isn't on PATH
 python server.py
 ```
 
@@ -123,11 +123,11 @@ network when both devices share one, so latency stays near-Wi-Fi.
 **Windows 11** (PowerShell):
 
 ```powershell
-winget install Tailscale.Tailscale      # or: the app from tailscale.com
-tailscale up                             # sign in via the printed URL
-pip install aiohttp cryptography vgamepad qrcode
-# one-time: install the ViGEmBus driver (exe from the link above)
-$env:LIBRECORSA_IP = (tailscale ip -4); python server.py
+winget install Tailscale.Tailscale       # on first start, sign in: system-tray icon > Sign in
+pip install aiohttp cryptography vgamepad qrcode    # `py -m pip ...` if python is missing
+# one-time: ViGEmBus driver (winget install --id Nefarius.ViGEmBus)
+$env:LIBRECORSA_IP = $(tailscale ip -4)
+python server.py
 ```
 
 **macOS** (Terminal):
