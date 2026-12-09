@@ -24,7 +24,9 @@ from aiohttp import web, WSMsgType
 
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "8443"))
-ZERO = {"s": 0.0, "t": 0.0, "b": 0.0, "u": False, "dn": False, "h": False, "m": False}
+ZERO = {"s": 0.0, "t": 0.0, "b": 0.0, "u": False, "dn": False, "h": False,
+        "m": False, "c": False, "lay": "gt"}
+LAYS = ("gt", "gtClassic", "f1", "forza", "bumper")
 
 
 class BasePad:
@@ -58,14 +60,32 @@ class LinuxPad(BasePad):
         # Present as a genuine Xbox 360 pad so browsers use the "standard" mapping.
         self.ui = UInput(cap, name="Microsoft X-Box 360 pad",
                          vendor=0x045E, product=0x028E, version=0x0110)
+        # shift buttons per in-game layout (game's PAD_LAYOUTS); gtClassic pulses the triggers
+        self.shifts = {"gt": (e.BTN_SOUTH, e.BTN_WEST),
+                       "f1": (e.BTN_SOUTH, e.BTN_WEST),
+                       "forza": (e.BTN_EAST, e.BTN_WEST),
+                       "bumper": (e.BTN_TR, e.BTN_TL)}
 
     def apply(self, d):
-        e, ui = self.e, self.ui
+        e, ui, lay = self.e, self.ui, d.get("lay", "gt")
+        old = getattr(self, "last_lay", None)
+        if old and old != lay:  # drop the previous layout's shift buttons
+            for code in (self.shifts.get(old) or ()):
+                ui.write(e.EV_KEY, code, 0)
+        self.last_lay = lay
         ui.write(e.EV_ABS, e.ABS_X, int(d["s"] * 32767))
-        ui.write(e.EV_ABS, e.ABS_Z, int(d["b"] * 255))   # left trigger  = brake
-        ui.write(e.EV_ABS, e.ABS_RZ, int(d["t"] * 255))  # right trigger = throttle
-        for key, code in (("u", e.BTN_TR), ("dn", e.BTN_TL),
-                          ("h", e.BTN_SOUTH), ("m", e.BTN_START)):
+        if lay == "gtClassic":
+            ui.write(e.EV_ABS, e.ABS_RY, int((d["b"] - d["t"]) * 32767))  # pedals: stick up = throttle, down = brake
+            ui.write(e.EV_ABS, e.ABS_Z, 255 if d["dn"] else 0)           # LT = shift down
+            ui.write(e.EV_ABS, e.ABS_RZ, 255 if d["u"] else 0)          # RT = shift up
+            extra = ()
+        else:
+            ui.write(e.EV_ABS, e.ABS_Z, int(d["b"] * 255))              # left trigger  = brake
+            ui.write(e.EV_ABS, e.ABS_RZ, int(d["t"] * 255))            # right trigger = throttle
+            ui.write(e.EV_ABS, e.ABS_RY, -int(d["c"] * 32767))         # clutch = right stick up (bind in-game)
+            up, dn = self.shifts.get(lay, self.shifts["gt"])
+            extra = (("u", up), ("dn", dn))
+        for key, code in extra + (("h", e.BTN_EAST), ("m", e.BTN_START)):
             ui.write(e.EV_KEY, code, 1 if d[key] else 0)
         ui.syn()
 
@@ -79,18 +99,36 @@ class WindowsPad(BasePad):
         self.vg = vg
         self.pad = vg.VX360Gamepad()
         B = vg.XUSB_BUTTON
-        self.buttons = (("u", B.XUSB_GAMEPAD_RIGHT_SHOULDER),
-                        ("dn", B.XUSB_GAMEPAD_LEFT_SHOULDER),
-                        ("h", B.XUSB_GAMEPAD_A),
-                        ("m", B.XUSB_GAMEPAD_START))
+        # shift buttons per in-game layout; gtClassic shifts ride on the trigger button parts
+        self.shifts = {"gt": (B.XUSB_GAMEPAD_A, B.XUSB_GAMEPAD_X),
+                       "f1": (B.XUSB_GAMEPAD_A, B.XUSB_GAMEPAD_X),
+                       "forza": (B.XUSB_GAMEPAD_B, B.XUSB_GAMEPAD_X),
+                       "bumper": (B.XUSB_GAMEPAD_RB, B.XUSB_GAMEPAD_LB)}
+        self.buttons = (("h", B.XUSB_GAMEPAD_B), ("m", B.XUSB_GAMEPAD_START))
         self.held = set()
 
     def apply(self, d):
-        p = self.pad
+        p, lay = self.pad, d.get("lay", "gt")
+        old = getattr(self, "last_lay", None)
+        if old and old != lay:  # drop the previous layout's shift buttons
+            for btn in (self.shifts.get(old) or ()):
+                if btn in self.held:
+                    p.release_button(button=btn)
+                    self.held.discard(btn)
+        self.last_lay = lay
         p.left_joystick_float(x_value_float=d["s"], y_value_float=0.0)
-        p.left_trigger_float(value_float=d["b"])
-        p.right_trigger_float(value_float=d["t"])
-        for key, btn in self.buttons:
+        if lay == "gtClassic":
+            p.right_joystick_float(0.0, d["b"] - d["t"])  # pedals: up = throttle, down = brake
+            p.left_trigger_float(value_float=1.0 if d["dn"] else 0.0)
+            p.right_trigger_float(value_float=1.0 if d["u"] else 0.0)
+            shift = ()
+        else:
+            p.left_trigger_float(value_float=d["b"])
+            p.right_trigger_float(value_float=d["t"])
+            p.right_joystick_float(0.0, -d["c"])         # clutch = right stick up (bind in-game)
+            up, dn = self.shifts.get(lay, self.shifts["gt"])
+            shift = (("u", up), ("dn", dn))
+        for key, btn in shift + self.buttons:
             if d[key] and btn not in self.held:
                 p.press_button(button=btn)
                 self.held.add(btn)
@@ -164,7 +202,8 @@ def clean(d):
             return 0.0
     return {"s": f(d.get("s"), -1, 1), "t": f(d.get("t"), 0, 1), "b": f(d.get("b"), 0, 1),
             "u": bool(d.get("u")), "dn": bool(d.get("dn")),
-            "h": bool(d.get("h")), "m": bool(d.get("m"))}
+            "h": bool(d.get("h")), "m": bool(d.get("m")), "c": bool(d.get("c")),
+            "lay": d.get("lay") if d.get("lay") in LAYS else "gt"}
 
 
 def main():
@@ -209,16 +248,21 @@ def main():
         yield
         task.cancel()
 
+    async def pro(_):
+        return web.FileResponse(HERE / "pro.html",
+                                headers={"Cache-Control": "no-store"})
+
     app.router.add_get("/", index)
+    app.router.add_get("/pro", pro)
     app.router.add_get("/ws", ws_handler)
     app.cleanup_ctx.append(watchdog)
 
     url = f"https://{ip}:{PORT}"
     print(f"\nGamepad : {pad.name}")
     if os.environ.get("LIBRECORSA_IP"):
-        print(f"Open on your phone: {url}\n")
+        print(f"Open on your phone: {url}   (Pro controller: {url}/pro)\n")
     else:
-        print(f"Open on your phone (same Wi-Fi): {url}\n")
+        print(f"Open on your phone (same Wi-Fi): {url}\nPro controller: {url}/pro\n")
     try:
         import qrcode
         qr = qrcode.QRCode(border=1)

@@ -21,6 +21,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07070c;color:var(--te
 .bg .b2{width:55vmax;height:55vmax;right:-15vmax;bottom:-25vmax;background:radial-gradient(circle,rgba(255,79,216,.5),transparent 65%);animation:d2 22s ease-in-out infinite alternate}
 .bg .b3{width:40vmax;height:40vmax;left:35%;top:30%;background:radial-gradient(circle,rgba(255,106,61,.35),transparent 65%);animation:d3 26s ease-in-out infinite alternate}
 @keyframes d1{to{transform:translate(18vmax,10vmax)}}
+@keyframes gpop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
 @keyframes d2{to{transform:translate(-16vmax,-8vmax)}}
 @keyframes d3{to{transform:translate(-14vmax,12vmax) scale(1.2)}}
 
@@ -77,7 +78,12 @@ main{position:fixed;inset:0;display:grid;grid-template-columns:minmax(96px,21vw)
 #wheel{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
 .hub{position:relative;z-index:2;text-align:center;pointer-events:none}
 .hub #gear{font-size:clamp(34px,13vh,68px);font-weight:800;line-height:1;text-shadow:0 2px 16px rgba(94,231,255,.7)}
+.hub #gear.pop{animation:gpop .18s ease-out}
+.hub #gear.r{color:var(--orange);text-shadow:0 2px 16px rgba(255,106,61,.7)}
 .hub small{display:block;font-size:10px;letter-spacing:.25em;color:var(--dim);margin-top:2px}
+#gears{display:flex;gap:4px;margin:4px 0 2px;pointer-events:none}
+#gears i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.25)}
+#gears i.on{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
 
 .bottom{display:flex;gap:10px;justify-content:center}
 .btn{flex:1;max-width:150px;padding:12px 6px;border-radius:20px;border-width:1px;color:#fff;font:inherit;font-size:11px;font-weight:700;letter-spacing:.14em;text-align:center;touch-action:none}
@@ -122,7 +128,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
     </div>
 
     <div class="row">
-      <div class="paddle glass" id="dn"><b>&minus;</b><span>DOWN</span></div>
+      <div class="paddle glass" id="up"><b>+</b><span>UP</span></div>
 
       <div class="wheelWrap" id="wheelWrap">
         <svg id="wheel" viewBox="0 0 200 200">
@@ -141,10 +147,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
           <circle cx="100" cy="100" r="34" fill="rgba(10,12,28,.55)" stroke="url(#ring)" stroke-width="3"/>
           <rect x="94" y="8" width="12" height="20" rx="4" fill="#ff6a3d"/>
         </svg>
-        <div class="hub"><div id="gear">N</div><small>GEAR</small></div>
+        <div class="hub"><div id="gear">N</div><div id="gears"></div><small>GEAR</small></div>
       </div>
 
-      <div class="paddle glass" id="up"><b>+</b><span>UP</span></div>
+      <div class="paddle glass" id="dn"><b>&minus;</b><span>DOWN</span></div>
     </div>
 
     <div class="bottom">
@@ -211,15 +217,21 @@ pedal($('#brake'),'brk'); pedal($('#throttle'),'thr');
 
 /* ---------- gears ---------- */
 const gears = ['R','N','1','2','3','4','5','6','7','8']; let gi = 1;
+const gearEl = $('#gear'), gearDots = $('#gears');
+gears.forEach(() => gearDots.appendChild(document.createElement('i')));
 function pulse(k){ S[k]=true; setTimeout(()=>S[k]=false, 90); }
 function shift(dir){
   gi = clamp(gi+dir, 0, gears.length-1);
-  $('#gear').textContent = gears[gi];
-  pulse(dir>0 ? 'u' : 'dn'); buzz(18);
+  gearEl.textContent = gears[gi];
+  gearEl.classList.toggle('r', gears[gi]==='R');
+  gearDots.querySelectorAll('i').forEach((d,i) => d.classList.toggle('on', i===gi));
+  gearEl.classList.remove('pop'); void gearEl.offsetWidth; gearEl.classList.add('pop');
+  if(dir){ pulse(dir>0 ? 'u' : 'dn'); buzz(18); }
 }
 $('#up').addEventListener('pointerdown', e => { e.preventDefault(); shift(1); });
 $('#dn').addEventListener('pointerdown', e => { e.preventDefault(); shift(-1); });
 $('#gear').parentElement.style.pointerEvents = 'none';
+shift(0);  // paint initial gear + dots
 
 /* ---------- hold buttons ---------- */
 function hold(sel, key){

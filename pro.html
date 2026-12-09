@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07070c">
+<title>LibreCorsa Pro</title>
+<style>
+:root{
+  --cyan:#5ee7ff; --magenta:#ff4fd8; --orange:#ff6a3d; --green:#4dffb0;
+  --text:#fff; --dim:rgba(255,255,255,.62);
+  font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#07070c;color:var(--text);touch-action:none;overscroll-behavior:none}
+
+/* animated backdrop gives the glass something to refract */
+.bg{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 120% at 50% 0%,#14142a,#07070c 70%)}
+.bg i{position:absolute;border-radius:50%;opacity:.75;will-change:transform}
+.bg .b1{width:60vmax;height:60vmax;left:-15vmax;top:-20vmax;background:radial-gradient(circle,rgba(94,231,255,.55),transparent 65%);animation:d1 18s ease-in-out infinite alternate}
+.bg .b2{width:55vmax;height:55vmax;right:-15vmax;bottom:-25vmax;background:radial-gradient(circle,rgba(255,79,216,.5),transparent 65%);animation:d2 22s ease-in-out infinite alternate}
+.bg .b3{width:40vmax;height:40vmax;left:35%;top:30%;background:radial-gradient(circle,rgba(255,106,61,.35),transparent 65%);animation:d3 26s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(18vmax,10vmax)}}
+@keyframes gpop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+@keyframes d2{to{transform:translate(-16vmax,-8vmax)}}
+@keyframes d3{to{transform:translate(-14vmax,12vmax) scale(1.2)}}
+
+/* liquid glass */
+.glass{
+  position:relative;overflow:hidden;
+  background:linear-gradient(145deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 55%,rgba(255,255,255,.12));
+  -webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.08);
+  backdrop-filter:blur(22px) saturate(190%) brightness(1.08);
+  border:1px solid rgba(255,255,255,.26);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,.65),
+    inset 0 -1.5px 0 rgba(255,255,255,.12),
+    inset 0 0 22px rgba(255,255,255,.07),
+    0 12px 32px rgba(0,0,0,.38);
+}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(130% 55% at 25% -5%,rgba(255,255,255,.38),transparent 55%)}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(90% 40% at 80% 110%,rgba(255,255,255,.14),transparent 60%)}
+
+main{position:fixed;inset:0;display:grid;grid-template-columns:minmax(84px,18vw) 1fr minmax(84px,18vw);gap:12px;
+  padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+
+/* pedals */
+.pedal{border-radius:34px;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:14px 0}
+.pedal .fill{position:absolute;left:0;right:0;bottom:0;height:0;z-index:0;
+  background:linear-gradient(180deg,var(--c1),var(--c2));opacity:.88;border-radius:0 0 33px 33px}
+.pedal .fill::before{content:"";position:absolute;left:0;right:0;top:-7px;height:14px;border-radius:50%;
+  background:radial-gradient(ellipse at 50% 40%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%)}
+.pedal .grip{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.22;
+  background:repeating-linear-gradient(180deg,transparent 0 16px,rgba(255,255,255,.75) 16px 18px)}
+.pedal label,.pedal .val{position:relative;z-index:2;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.pedal label{font-size:12px;letter-spacing:.2em;font-weight:700;color:var(--dim)}
+.pedal .val{font-size:clamp(26px,7vh,46px);font-weight:700;font-variant-numeric:tabular-nums}
+.pedal .val small{font-size:.4em;opacity:.7;margin-left:2px}
+#brake{--c1:#ff8a70;--c2:#ff2d55}
+#throttle{--c1:#7dffd0;--c2:#18c8ff}
+
+/* centre */
+.center{display:flex;flex-direction:column;gap:8px;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.12em}
+.pill .lay{color:var(--cyan);font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:#ff5252;box-shadow:0 0 10px #ff5252}
+.dot.on{background:var(--green);box-shadow:0 0 12px var(--green)}
+.row{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,3vw,24px)}
+.paddle{width:clamp(54px,12vw,88px);height:clamp(64px,58%,140px);border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;touch-action:none}
+.paddle b{font-size:22px;line-height:1}
+.paddle span{font-size:9px;letter-spacing:.14em;color:var(--dim)}
+.paddle:active,.btn:active,.btn.on,.chip.on2{transform:scale(.95);background:linear-gradient(145deg,rgba(255,255,255,.4),rgba(255,255,255,.12))}
+.paddle,.btn,.chip{transition:transform .12s,background .12s}
+
+.wheelWrap{height:100%;max-height:100%;aspect-ratio:1;position:relative;display:grid;place-items:center;touch-action:none}
+#wheel{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+.hub{position:relative;z-index:2;text-align:center;pointer-events:none}
+.hub #gear{font-size:clamp(34px,13vh,68px);font-weight:800;line-height:1;text-shadow:0 2px 16px rgba(94,231,255,.7)}
+.hub #gear.pop{animation:gpop .18s ease-out}
+.hub #gear.r{color:var(--orange);text-shadow:0 2px 16px rgba(255,106,61,.7)}
+.hub small{display:block;font-size:10px;letter-spacing:.25em;color:var(--dim);margin-top:2px}
+#gears{display:flex;gap:4px;margin:4px 0 2px;pointer-events:none}
+#gears i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.25)}
+#gears i.on{background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+
+.bottom{display:flex;gap:8px;justify-content:center}
+.btn{flex:1;max-width:110px;padding:11px 4px;border-radius:20px;border-width:1px;color:#fff;font:inherit;font-size:10px;font-weight:700;letter-spacing:.1em;text-align:center;touch-action:none}
+.btn.accent{color:#111;background:linear-gradient(145deg,rgba(255,255,255,.85),rgba(94,231,255,.6))}
+
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(5,5,12,.45);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.card{padding:28px 34px;border-radius:34px;text-align:center;max-width:min(90vw,440px)}
+.card h1{margin:0 0 6px;font-size:22px;letter-spacing:.04em}
+.card p{margin:0 0 18px;color:var(--dim);font-size:13px;line-height:1.5}
+.card .btn{max-width:none;width:100%;font-size:14px;padding:15px}
+#rotate{display:none;z-index:30}
+@media (orientation:portrait){#rotate{display:grid}}
+
+#sheet{display:none;z-index:25}
+#sheet.show{display:grid}
+.set{width:min(92vw,560px);padding:22px 26px;border-radius:30px}
+.set h2{margin:0 0 12px;font-size:16px;letter-spacing:.1em}
+.set .line{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:13px}
+.set .line span:first-child{width:118px;color:var(--dim)}
+.set .line em{width:44px;text-align:right;font-style:normal;font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;appearance:none;-webkit-appearance:none;height:6px;border-radius:6px;background:rgba(255,255,255,.25);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+
+.set .ghead{margin:14px 0 8px;font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.chip{padding:9px 14px;border-radius:999px;border-width:1px;color:var(--dim);font:inherit;font-size:11px;font-weight:700;letter-spacing:.1em;background:none;cursor:pointer}
+.chip.on{color:#0b0b12;background:linear-gradient(145deg,#d8f6ff,#5ee7ff);box-shadow:0 4px 14px rgba(94,231,255,.35)}
+.hint{font-size:11px;line-height:1.5;color:var(--dim);margin:4px 0 12px}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:40;padding:9px 16px;border-radius:999px;font-size:12px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="bg"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+
+<main>
+  <section class="pedal glass" id="brake">
+    <label>BRAKE</label>
+    <div class="fill"></div><div class="grip"></div>
+    <div class="val"><span class="pct">0</span><small>%</small></div>
+  </section>
+
+  <section class="center">
+    <div class="top">
+      <div class="pill glass"><i class="dot" id="dot"></i><span id="status">OFFLINE</span><span class="lay" id="layTag">GT</span></div>
+      <button class="pill glass btn" id="openSet" style="flex:none;max-width:none">SETTINGS</button>
+    </div>
+
+    <div class="row">
+      <div class="paddle glass" id="up"><b>+</b><span id="upKey">A</span></div>
+
+      <div class="wheelWrap" id="wheelWrap">
+        <svg id="wheel" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+              <stop offset=".5" stop-color="#bfefff" stop-opacity=".45"/>
+              <stop offset="1" stop-color="#ff9ae8" stop-opacity=".8"/>
+            </linearGradient>
+          </defs>
+          <circle cx="100" cy="100" r="86" fill="rgba(255,255,255,.06)" stroke="url(#ring)" stroke-width="15"/>
+          <circle cx="100" cy="100" r="86" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1" opacity=".6"/>
+          <g stroke="url(#ring)" stroke-width="11" stroke-linecap="round" fill="none">
+            <line x1="22" y1="108" x2="78" y2="108"/><line x1="122" y1="108" x2="178" y2="108"/><line x1="100" y1="126" x2="100" y2="178"/>
+          </g>
+          <circle cx="100" cy="100" r="34" fill="rgba(10,12,28,.55)" stroke="url(#ring)" stroke-width="3"/>
+          <rect x="94" y="8" width="12" height="20" rx="4" fill="#ff6a3d"/>
+        </svg>
+        <div class="hub"><div id="gear">N</div><div id="gears"></div><small>GEAR</small></div>
+      </div>
+
+      <div class="paddle glass" id="dn"><b>&minus;</b><span id="dnKey">X</span></div>
+    </div>
+
+    <div class="bottom">
+      <button class="btn glass" id="clutch">CLUTCH</button>
+      <button class="btn glass" id="hb">HANDBRAKE</button>
+      <button class="btn glass accent" id="mode">TILT</button>
+      <button class="btn glass" id="recenter">RECENTER</button>
+      <button class="btn glass" id="menu">MENU</button>
+    </div>
+  </section>
+
+  <section class="pedal glass" id="throttle">
+    <label>THROTTLE</label>
+    <div class="fill"></div><div class="grip"></div>
+    <div class="val"><span class="pct">0</span><small>%</small></div>
+  </section>
+</main>
+
+<div id="start" class="overlay">
+  <div class="card glass">
+    <h1>LibreCorsa Pro</h1>
+    <p>Hold your phone like a wheel, landscape. Match the shift layout and gear options to your game under Settings &gt; Gears.</p>
+    <button class="btn glass accent" id="go">START</button>
+  </div>
+</div>
+
+<div id="rotate" class="overlay"><div class="card glass"><h1>Rotate your phone</h1><p>Landscape works best.</p></div></div>
+
+<div id="sheet" class="overlay">
+  <div class="set glass">
+    <h2>SETTINGS</h2>
+    <div class="line"><span>Full lock angle</span><input type="range" id="lock" min="25" max="130" step="1"><em id="lockV"></em></div>
+    <div class="line"><span>Deadzone</span><input type="range" id="dead" min="0" max="12" step="1"><em id="deadV"></em></div>
+    <div class="line"><span>Responsiveness</span><input type="range" id="smooth" min="10" max="100" step="5"><em id="smoothV"></em></div>
+    <div class="line"><span>Invert steering</span><button class="btn glass" id="invert" style="flex:none;width:90px">OFF</button></div>
+
+    <div class="ghead">HOW YOU SHIFT &mdash; match your in-game layout</div>
+    <div class="chips" id="layChips"></div>
+    <div class="ghead">GEARBOX OPTIONS</div>
+    <div class="chips" id="gmChips"></div>
+    <p class="hint" id="gmHint"></p>
+
+    <button class="btn glass accent" id="closeSet" style="max-width:none;width:100%;margin-top:12px">DONE</button>
+  </div>
+</div>
+<div id="toast" class="glass"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const S = {steer:0, thr:0, brk:0, u:false, dn:false, h:false, c:false, menu:false};
+let cfg = {lock:70, dead:2, smooth:45, invert:false, mode:'tilt', lay:'gt',
+           gears:{clutch:false, rev:false, drift:false}};
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('lc-cfg') || '{}')); } catch(e){}
+cfg.gears = Object.assign({clutch:false, rev:false, drift:false}, cfg.gears || {});
+const save = () => { try { localStorage.setItem('lc-cfg', JSON.stringify(cfg)); } catch(e){} };
+
+/* shift layouts - button letters as the game's bindings.ts labels them */
+const LAY = {
+  gt:        {n:'GT',         u:'A',  dn:'X'},
+  gtClassic: {n:'GT CLASSIC', u:'RT', dn:'LT'},
+  f1:        {n:'FORMULA',    u:'A',  dn:'X'},
+  forza:     {n:'FORZA',      u:'B',  dn:'X'},
+  bumper:    {n:'BUMPER',     u:'RB', dn:'LB'},
+};
+const GM = [
+  ['clutch', 'CLUTCH'], ['rev', 'CLUTCH+REV'], ['drift', 'DRIFT BRAKE'],
+];
+
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2400); }
+const buzz = (ms=12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} };
+const wrap = d => { while(d>180) d-=360; while(d<-180) d+=360; return d; };
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+
+/* ---------- pedals ---------- */
+function pedal(el, key){
+  const fill = el.querySelector('.fill'), pct = el.querySelector('.pct');
+  let id = null;
+  const render = () => { fill.style.height = (S[key]*100)+'%'; pct.textContent = Math.round(S[key]*100); };
+  const set = y => { const r = el.getBoundingClientRect(); S[key] = clamp((r.bottom - y)/r.height, 0, 1); render(); };
+  el.addEventListener('pointerdown', e => { id=e.pointerId; el.setPointerCapture(id); set(e.clientY); buzz(6); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if(e.pointerId===id) set(e.clientY); });
+  const end = e => { if(e.pointerId===id){ id=null; S[key]=0; render(); } };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+pedal($('#brake'),'brk'); pedal($('#throttle'),'thr');
+
+/* ---------- gears ---------- */
+const gears = ['R','N','1','2','3','4','5','6','7','8']; let gi = 1;
+const gearEl = $('#gear'), gearDots = $('#gears');
+gears.forEach(() => gearDots.appendChild(document.createElement('i')));
+function pulse(k, ms=90){ S[k]=true; setTimeout(()=>S[k]=false, ms); }
+function shift(dir){
+  gi = clamp(gi+dir, 0, gears.length-1);
+  gearEl.textContent = gears[gi];
+  gearEl.classList.toggle('r', gears[gi]==='R');
+  gearDots.querySelectorAll('i').forEach((d,i) => d.classList.toggle('on', i===gi));
+  gearEl.classList.remove('pop'); void gearEl.offsetWidth; gearEl.classList.add('pop');
+  if(dir){
+    pulse(dir>0 ? 'u' : 'dn');
+    if(cfg.gears.clutch || cfg.gears.rev) pulse('c', 200);  // auto-clutch around the shift
+    buzz(18);
+  }
+}
+$('#up').addEventListener('pointerdown', e => { e.preventDefault(); shift(1); });
+$('#dn').addEventListener('pointerdown', e => { e.preventDefault(); shift(-1); });
+$('#gear').parentElement.style.pointerEvents = 'none';
+shift(0);  // paint initial gear + dots
+
+/* ---------- hold buttons ---------- */
+function hold(sel, key){
+  const el = $(sel);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); S[key]=true; el.classList.add('on'); buzz(10); });
+  const up = () => { S[key]=false; el.classList.remove('on'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+}
+hold('#clutch','c'); hold('#hb','h'); hold('#menu','menu');
+
+/* ---------- steering ---------- */
+let gotMotion=false, raw=null, cal=null, tiltDelta=0, steerSm=0, wheelDeg=0;
+let dragging=false, dragId=null, dragStartAng=0, dragStartDeg=0;
+
+function onMotion(ev){
+  const a = ev.accelerationIncludingGravity;
+  if(!a || a.x==null || a.y==null) return;
+  gotMotion = true;
+  if(Math.hypot(a.x,a.y) < 3.5) return;          // phone lying flat: ignore
+  raw = Math.atan2(a.y, a.x) * 180/Math.PI;
+  if(cal===null) cal = raw;
+  tiltDelta = wrap(raw - cal);
+}
+function recenter(){ if(raw!==null){ cal = raw; tiltDelta = 0; steerSm = 0; } else cal = null; toast('Steering centred'); buzz(20); }
+$('#recenter').addEventListener('click', recenter);
+
+function setMode(m){
+  cfg.mode = m; save();
+  $('#mode').textContent = m==='tilt' ? 'TILT' : 'TOUCH';
+  if(m==='tilt'){ recenter(); } else { wheelDeg = 0; }
+}
+$('#mode').addEventListener('click', () => {
+  if(cfg.mode==='touch' && !gotMotion){ toast('No motion sensor detected'); return; }
+  setMode(cfg.mode==='tilt' ? 'touch' : 'tilt');
+});
+
+const ww = $('#wheelWrap');
+const angAt = e => { const r=ww.getBoundingClientRect(); return Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2))*180/Math.PI; };
+ww.addEventListener('pointerdown', e => {
+  if(cfg.mode!=='touch') return;
+  dragging=true; dragId=e.pointerId; ww.setPointerCapture(dragId);
+  dragStartAng=angAt(e); dragStartDeg=wheelDeg; e.preventDefault();
+});
+ww.addEventListener('pointermove', e => {
+  if(!dragging || e.pointerId!==dragId) return;
+  wheelDeg = clamp(dragStartDeg + wrap(angAt(e)-dragStartAng), -135, 135);
+});
+const endDrag = e => { if(e.pointerId===dragId){ dragging=false; dragId=null; } };
+ww.addEventListener('pointerup', endDrag); ww.addEventListener('pointercancel', endDrag);
+
+function frame(){
+  if(cfg.mode==='tilt'){
+    let t = clamp(tiltDelta / cfg.lock * (cfg.invert ? -1 : 1), -1, 1);
+    const dz = cfg.dead/100;
+    t = Math.abs(t)<dz ? 0 : Math.sign(t)*(Math.abs(t)-dz)/(1-dz);
+    steerSm += (t - steerSm) * (cfg.smooth/100);
+    S.steer = steerSm;
+    wheelDeg = S.steer * 135;
+  } else {
+    if(!dragging){ wheelDeg *= 0.86; if(Math.abs(wheelDeg)<0.3) wheelDeg=0; }
+    S.steer = clamp(wheelDeg/135, -1, 1);
+  }
+  $('#wheel').style.transform = `rotate(${wheelDeg}deg)`;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- network ---------- */
+let ws=null, lastStr='', lastT=0;
+function setStatus(on){ $('#dot').classList.toggle('on', on); $('#status').textContent = on ? 'LIVE' : 'OFFLINE'; }
+function connect(){
+  ws = new WebSocket(`wss://${location.host}/ws`);
+  ws.onopen = () => setStatus(true);
+  ws.onclose = () => { setStatus(false); setTimeout(connect, 1000); };
+  ws.onerror = () => { try{ ws.close(); }catch(e){} };
+}
+setInterval(() => {
+  if(!ws || ws.readyState!==1) return;
+  const o = {s:+S.steer.toFixed(3), t:+S.thr.toFixed(3), b:+S.brk.toFixed(3),
+             u:S.u, dn:S.dn, h:S.h, c:S.c, m:S.menu, lay:cfg.lay};
+  const str = JSON.stringify(o), now = performance.now();
+  if(str!==lastStr || now-lastT>150){ ws.send(str); lastStr=str; lastT=now; }
+}, 16);
+
+/* ---------- settings / gears ---------- */
+function syncGears(){
+  const L = LAY[cfg.lay] || LAY.gt;
+  $('#layTag').textContent = L.n;
+  $('#upKey').textContent = L.u;
+  $('#dnKey').textContent = L.dn;
+  $('#gmHint').textContent = cfg.lay==='gtClassic'
+    ? `Shifts on ${L.u}/${L.dn}, pedals on the right stick - no free source left for a clutch pedal. Use the trigger layouts for Clutch.`
+    : `Shifts on ${L.u}/${L.dn}. CLUTCH drives the right stick - in-game, bind Clutch to Right Stick under Controller > Buttons.`;
+  $('#layChips').querySelectorAll('.chip').forEach(ch => ch.classList.toggle('on', ch.dataset.l===cfg.lay));
+  $('#gmChips').querySelectorAll('.chip').forEach(ch => ch.classList.toggle('on', !!cfg.gears[ch.dataset.g]));
+}
+function buildChips(){
+  const lays = $('#layChips');
+  Object.entries(LAY).forEach(([id, L]) => {
+    const b = document.createElement('button');
+    b.className = 'chip glass'; b.dataset.l = id; b.textContent = L.n;
+    b.addEventListener('click', () => { cfg.lay = id; save(); syncGears(); toast(`Layout: ${L.n} - shifts on ${L.u}/${L.dn}`); buzz(12); });
+    lays.appendChild(b);
+  });
+  const gms = $('#gmChips');
+  GM.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.className = 'chip glass'; b.dataset.g = id; b.textContent = label;
+    b.addEventListener('click', () => {
+      cfg.gears[id] = !cfg.gears[id];
+      if(id!=='drift' && cfg.gears[id]){        // Clutch and Clutch+Rev are exclusive, like the game
+        for(const k of ['clutch','rev']) if(k!==id) cfg.gears[k]=false;
+      }
+      save(); syncGears();
+    });
+    gms.appendChild(b);
+  });
+}
+buildChips();
+
+function syncSettings(){
+  $('#lock').value=cfg.lock; $('#lockV').textContent=cfg.lock+'°';
+  $('#dead').value=cfg.dead; $('#deadV').textContent=cfg.dead+'%';
+  $('#smooth').value=cfg.smooth; $('#smoothV').textContent=cfg.smooth;
+  $('#invert').textContent = cfg.invert ? 'ON' : 'OFF';
+  $('#invert').classList.toggle('on', cfg.invert);
+  $('#mode').textContent = cfg.mode==='tilt' ? 'TILT' : 'TOUCH';
+  syncGears();
+}
+['lock','dead','smooth'].forEach(k => $('#'+k).addEventListener('input', e => { cfg[k]=+e.target.value; save(); syncSettings(); }));
+$('#invert').addEventListener('click', () => { cfg.invert=!cfg.invert; save(); syncSettings(); });
+$('#openSet').addEventListener('click', () => $('#sheet').classList.add('show'));
+$('#closeSet').addEventListener('click', () => $('#sheet').classList.remove('show'));
+syncSettings();
+
+/* ---------- start ---------- */
+$('#go').addEventListener('click', async () => {
+  try {
+    if(typeof DeviceMotionEvent!=='undefined' && DeviceMotionEvent.requestPermission){
+      const r = await DeviceMotionEvent.requestPermission();
+      if(r!=='granted') toast('Motion access denied - use touch wheel');
+    }
+  } catch(e){}
+  window.addEventListener('devicemotion', onMotion);
+  try { await document.documentElement.requestFullscreen({navigationUI:'hide'}); } catch(e){}
+  try { await screen.orientation.lock('landscape'); } catch(e){}
+  try { await navigator.wakeLock.request('screen'); } catch(e){}
+  $('#start').style.display='none';
+  connect();
+  setTimeout(() => {
+    if(!gotMotion){ toast('No motion sensor - switched to touch wheel'); setMode('touch'); }
+    else if(cfg.mode==='tilt'){ recenter(); }
+  }, 1200);
+});
+document.addEventListener('visibilitychange', async () => {
+  if(!document.hidden){ try { await navigator.wakeLock.request('screen'); } catch(e){} }
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>
